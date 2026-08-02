@@ -1,0 +1,8 @@
+name=Inventory Tetris with friends
+id=INVENTORY_TETRIS_WITH_FRIENDS
+description=Grid based inventory for Build 42.20, single player and multiplayer. Containers are grids, items take up space by size and shape, and what you can carry is about what [i]fits[/i], not what it weighs. || A fork of Valah's "Inventory Tetris MP FIX 42.20" v2.01, which was discontinued on 2 Aug 2026. Same code, plus one fix. || FIXED: reading a book straight from a shelf did nothing, and crafting ignored every ingredient that was not already in your inventory. Both failed silently, with no error in the log. The grid-fit check was being applied to the player's own inventory, so vanilla transfers - which carry no explicit grid target - were rejected. Upstream exempts the player inventory; this restores that exemption. || Made to keep a private game with friends going. NOT intended for public servers: this fork deliberately reopens the overflow route into your own inventory, so it does not protect against duping. || Anyone is free to fork this and carry it on. || Credits: Inventory Tetris by Notloc. B42.19 fix, MP patches and Easy Mag Container by Royadin. B42.20 fork by Valah.
+require=\EQUIPMENT_UI
+poster=preview.png
+modversion=1.0.0
+version=42.0
+author=Notloc, Royadin, Valah, Cmarfil

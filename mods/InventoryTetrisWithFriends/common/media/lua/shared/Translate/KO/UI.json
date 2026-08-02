@@ -1,0 +1,10 @@
+{
+    "UI_optionscreen_binding_tetris_rotate_item": "아이템 회전하기",
+    "UI_optionscreen_binding_tetris_quick_move": "빠른 이동 키",
+    "UI_optionscreen_binding_tetris_quick_equip": "빠른 장착 키",
+    "UI_optionscreen_binding_tetris_stack_split": "스택 분할 키",
+    "UI_optionscreen_binding_tetris_close_window": "팝업창 닫기",
+    "UI_tetris_options_grid_scale": "칸 크기",
+    "UI_tetris_options_container_info_scale": "보관함 정보 크기",
+    "UI_optionscreen_binding_InventoryTetris": "인벤토리 테트리스"
+}
