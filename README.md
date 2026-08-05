@@ -4,7 +4,7 @@
 
 A fork of **[Inventory Tetris MP FIX 42.20](https://steamcommunity.com/sharedfiles/filedetails/?id=3769773293)** by **Valah**, which was discontinued on **2 August 2026**.
 
-Same code as its v2.01, plus **one fix** that makes reading and crafting work again in multiplayer.
+Same code as its v2.01, plus a small set of fixes for things that were silently broken in multiplayer.
 
 ---
 
@@ -27,7 +27,72 @@ Fair enough — maintaining a popular mod solo is exhausting, and they did a lot
 - **We do not expect to maintain this for long.** It exists so one specific co-op game can keep going.
 - **Anyone is free to fork this and carry it on.** Take it, rename it, publish it, do whatever you want with it. No need to ask. If you end up maintaining something better, we will happily point people at you.
 
-## What was broken
+## Fixes in this fork
+
+| Version | Fix |
+|---|---|
+| **1.1.0** | [Adding bait to a trap did nothing when the bait was in a bag](#110--trap-bait) |
+| **1.0.0** | [Reading from a container and crafting from nearby containers did nothing](#100--reading-and-crafting) |
+
+---
+
+## 1.1.0 — trap bait
+
+Right-click a trap on the ground → Add Bait → pick an item that lives in a backpack. The
+submenu offered it, clicking did **nothing at all**. No animation, no item consumed, no error.
+
+**Two causes stacked**, so fixing only the first would have turned "nothing happens" into
+"20 second animation, then nothing happens".
+
+**Cause 1 — the menu and the action disagree (Inventory Tetris, upstream).**
+`ISTrapMenu_allow_food_from_backpacks.lua` widens the submenu with
+`ItemUtil.forEachItemOnPlayer(playerObj, cb, true)` — that third argument is
+`ignoreMainInventory`, so it lists bait held in **equipped bags**. It then hands those items to
+the untouched vanilla `ISTrapMenu.onAddBait`, which queues `ISAddBaitAction`. And that action
+checks:
+
+```lua
+-- vanilla shared/Traps/TimedActions/ISAddBaitAction.lua:5-8
+return self.trap:getIsoObject() ~= nil
+   and self.character:getInventory():contains(self.bait)   -- NOT recursive
+```
+
+Main container only. Bait in a bag fails it, the queue drops the action, nothing is logged.
+Present in Notloc's original and in every fork.
+
+**Cause 2 — `complete()` cannot run on a multiplayer client (vanilla B42.20).**
+`server/Traps/STrapSystem.lua` line 1 is literally `if isClient() then return end`, and the
+`STrapSystem` global is defined after it — so on an MP client it is nil. But
+`ISAddBaitAction:complete()` line 45 does `STrapSystem.instance:getLuaObjectAt(...)`
+unconditionally. Vanilla's own `onCheckTrap` knows better and branches on `isClient()` to send
+`CTrapSystem.instance:sendCommand(player, 'checkTrap', args)`; `onAddBait` has no such branch.
+The server-side command already exists and nothing in vanilla ever calls it: `Commands.addBait`
+in `server/Traps/trappingCommands.lua:54`.
+
+**The fix** resolves the bait wherever the player is carrying it (identity → `getItemById` →
+a scan of the containers Inventory Tetris shows), and on a multiplayer client routes completion
+through `CTrapSystem.instance:sendCommand(..., 'addBait', ...)` instead of the nil trap system.
+Singleplayer delegates to vanilla untouched.
+
+Verified live with bait inside a bag **inside another bag**:
+
+```
+contenedor= Bag_Military dentro de Base.Bag_Military
+contains()          = false     <- what broke it
+getItemById()       = true      <- what the fix uses
+isValid -> true                 <- was false, everything died here
+```
+
+> Note: `ItemContainer` has **no** `getItemByIdRecurse()` — calling it throws
+> "Object tried to call nil". `getItemById()` already searches nested containers.
+
+Still broken upstream and out of scope here: `ISRemoveBaitAction` and `ISRemoveTrapAction`
+index `STrapSystem` the same way, so removing bait and picking traps back up are likely broken
+in multiplayer too.
+
+---
+
+## 1.0.0 — reading and crafting
 
 Two things, and they turned out to be the same bug:
 
@@ -36,7 +101,7 @@ Two things, and they turned out to be the same bug:
 
 Both failed **completely silently** — no error, nothing in `console.txt`. From a player's point of view the mod just did not work.
 
-## The cause
+### The cause
 
 In `InventoryTetris_InventoryTransferAction.lua`, the `isValid()` override had this:
 
@@ -63,7 +128,7 @@ Valah removed that exemption on purpose, to close an overflow/duping route. The 
 
 It also got worse the fuller your grid was, which made it look intermittent.
 
-### How it was found
+#### How it was found
 
 Static reading of the code produced three wrong guesses in a row. What actually solved it was instrumenting the call path and logging what each function returned:
 
@@ -77,7 +142,7 @@ queue = [ISInventoryTransferAction, ISReadABook, ISInventoryTransferAction]
 
 Every vanilla condition inside `isValid()` passed, including `isItemTransactionConsistent() = true`. So the failing condition was one the mod added.
 
-## The fix
+### The fix
 
 One change, in one file: restore the player-inventory exemption.
 
